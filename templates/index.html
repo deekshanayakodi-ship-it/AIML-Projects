@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Disease Prediction System — Simple UI</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+<div class="container mt-5 mb-5">
+    <h2 class="text-center mb-4">Disease Prediction System</h2>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, msg in messages %}
+            <div class="alert alert-{{ category }}">{{ msg }}</div>
+        {% endfor %}
+    {% endif %}
+    {% endwith %}
+
+    <!-- FORM START -->
+    <form method="POST" class="card p-3">
+        <div class="mb-3">
+            <label class="form-label"><strong>Select Symptoms (checkboxes):</strong></label><br>
+            {% for symptom in symptoms_list %}
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="checkbox" name="symptoms"
+                       value="{{ symptom }}" id="s_{{ loop.index }}">
+                <label class="form-check-label" for="s_{{ loop.index }}">{{ symptom }}</label>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label"><strong>Or type extra symptoms (comma separated):</strong></label>
+            <input type="text" name="extra_symptom" class="form-control"
+                   placeholder="e.g. sneezing, body pain, vomiting">
+            <small class="text-muted">Typing allows testing typos like "voomiting".</small>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label"><strong>Select Language:</strong></label><br>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="language" value="en" checked> English
+            </div>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="language" value="hi"> Hindi
+            </div>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="language" value="ka"> Kannada
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Predict Disease</button>
+    </form>
+    <!-- FORM END -->
+
+    {% if result %}
+    <div class="mt-4 p-3 border rounded bg-light">
+        <h4>Predicted Disease: <span class="text-primary">{{ result }}</span></h4>
+
+        {% if med_list %}
+        <p><strong>💊 Medicine:</strong> {{ med_list | join(', ') }}</p>
+        {% endif %}
+
+        {% if confidence is not none %}
+        <p><strong>Accuracy:</strong> {{ confidence }}%</p>
+        {% endif %}
+
+        {% if desc %}
+        <hr>
+        <p><strong>📘 Description (English):</strong><br>
+            {% if request.form.get('language') == 'en' %}{{ desc }}{% endif %}
+        </p>
+
+        <p><strong>📗 विवरण (Hindi):</strong><br>
+            {% if request.form.get('language') == 'hi' %}{{ desc }}{% endif %}
+        </p>
+
+        <p><strong>📙 ವಿವರಣೆ (Kannada):</strong><br>
+            {% if request.form.get('language') == 'ka' %}{{ desc }}{% endif %}
+        </p>
+        {% endif %}
+    </div>
+
+    <!-- CONFIDENCE GRAPH -->
+    {% if confidence_chart %}
+    <div class="mt-4 p-3 border rounded bg-white">
+        <h5>Confidence Graph (All diseases)</h5>
+        <canvas id="confidenceChart" height="120"></canvas>
+    </div>
+
+    <script>
+        const labels = {{ confidence_chart.keys()|list|tojson }};
+        const values = {{ confidence_chart.values()|list|tojson }};
+
+        new Chart(document.getElementById('confidenceChart'), {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Confidence (%)',
+                    data: values,
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                scales: { y: { beginAtZero: true, max: 100 } },
+                plugins: { legend: { display: false } },
+                responsive: true
+            }
+        });
+    </script>
+    {% endif %}
+
+    <!-- MODEL PERFORMANCE TABLE -->
+    {% if performance %}
+    <div class="mt-5 p-3 border rounded bg-white">
+        <h4 class="mb-3">📊 Model Performance Metrics</h4>
+
+        <table class="table table-bordered table-striped">
+            <thead class="table-dark">
+                <tr>
+                    <th>Disease</th>
+                    <th>Precision</th>
+                    <th>Recall</th>
+                    <th>F1-Score</th>
+                    <th>Support</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for disease, metrics in performance.items() %}
+                <tr>
+                    <td>{{ disease }}</td>
+                    <td>{{ metrics.precision }}</td>
+                    <td>{{ metrics.recall }}</td>
+                    <td>{{ metrics.f1 }}</td>
+                    <td>{{ metrics.support }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+    {% endif %}
+</div>
+</body>
+</html>
